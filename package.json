@@ -1,8 +1,8 @@
 {
   "name": "iconly",
-  "version": "5.0.2",
-  "description": "Iconly is designed to load and cache SVG icons in the browser, using IndexedDB to store the data. It retrieves the icons from a given SVG file, stores them in IndexedDB, and inserts them into the DOM for easy access and use.",
-  "author": "Maxim <m@nilmuse.com>",
+  "version": "5.0.3",
+  "description": "SVG sprite loader and builder with IndexedDB caching and tree-shaking support.",
+  "author": "Max Gordeev <m@nilmuse.com>",
   "license": "MIT",
   "repository": {
     "type": "git",
@@ -83,22 +83,13 @@
     "vitest": "^4.1.9"
   },
   "keywords": [
-    "icon",
-    "icons",
     "svg",
-    "sprite",
-    "vector",
-    "ui",
-    "icon-set",
     "svg-icons",
-    "IndexedDB",
-    "loader",
-    "storage",
-    "fetch",
-    "component",
-    "sprites",
-    "typescript",
-    "utility",
-    "javascript"
+    "svg-sprite",
+    "svg sprite",
+    "svg-symbol",
+    "icon-loader",
+    "indexeddb",
+    "tree-shaking"
   ]
 }
