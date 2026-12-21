@@ -1,6 +1,6 @@
 # iconly
 
-`iconly` gives you two ways to use SVG icon sprites in the browser: load and cache an external sprite file, or build one from your own icon objects without giving up tree-shaking.
+`iconly` loads and caches external SVG sprites in the browser. You can also build a sprite from your own icon objects and let your bundler remove unused icons.
 
 [![npm](https://img.shields.io/npm/v/iconly.svg?colorB=brightgreen)](https://www.npmjs.com/package/iconly)
 [![NPM Downloads](https://img.shields.io/npm/dm/iconly.svg?style=flat)](https://www.npmjs.com/package/iconly)
@@ -15,11 +15,11 @@ npm install iconly
 
 ## Quick start
 
-Both examples below use a browser app with a bundler. Run the entry module after the page markup exists.
+Both examples assume a browser app with a bundler. Run the entry module once the page markup is in the DOM.
 
 ### External sprite file
 
-Save this sprite as `public/sprite.svg`, where your app serves public files from the site root:
+Save this sprite as `public/sprite.svg` in an app that serves public files from the site root:
 
 ```svg
 <svg xmlns="http://www.w3.org/2000/svg">
@@ -38,7 +38,7 @@ Add an icon to your page:
 </svg>
 ```
 
-In your app entry:
+In your app's entry module:
 
 ```ts
 import { createIconly } from 'iconly';
@@ -59,7 +59,7 @@ When `init()` succeeds, the `<use>` element can reference the inserted symbol. i
 
 ### Icon objects
 
-To build a sprite from JavaScript objects, use `iconly/sprite` instead of the loader. This path does not fetch files or use storage. With the same `<svg>` markup above, replace the entry code with:
+To build a sprite from JavaScript objects, use `iconly/sprite` instead of the loader. It does not fetch files or use storage. Keep the `<svg>` markup above and replace the entry code with:
 
 ```ts
 import { createSprite } from 'iconly/sprite';
@@ -84,7 +84,7 @@ if (!result.ok) {
 }
 ```
 
-Each icon has a `name` used as its symbol ID, a `viewBox`, and an SVG `body`. Keep icons in separate ESM exports if you want your bundler to remove unused icons. iconly assembles only the objects you pass to it.
+Each icon has a `name` (its symbol ID), a `viewBox`, and an SVG `body`. Keep icons in separate ESM exports if you want your bundler to remove unused icons. iconly assembles only the objects you pass to it.
 
 ## API
 
@@ -106,7 +106,7 @@ From `iconly/sprite`:
 | `sprite.render()` | `Result<void>` | Builds and inserts the sprite synchronously. |
 | `buildSpriteString(icons)` | `string` | Builds raw SVG without accessing the DOM. |
 
-Both DOM insertion methods reuse the first `[data-iconly="iconset"]` wrapper in the configured container, replacing its contents. Use separate containers if you need to keep multiple sprites on the page.
+Both DOM insertion methods look for the first descendant of the configured container that matches `[data-iconly="iconset"]`. If that element is in the HTML namespace, its contents are replaced. Otherwise, a new wrapper is appended to the container. Use separate, non-nested containers if you need to keep multiple sprites on the page.
 
 ### Options
 
@@ -116,7 +116,7 @@ Both DOM insertion methods reuse the first `[data-iconly="iconset"]` wrapper in 
 | --- | --- | --- | --- |
 | `file` | `string` | `'./icons.svg'` | URL of the SVG file containing the icons. |
 | `version` | `string` | `'1.0'` | Version of the icon set. |
-| `debug` | `boolean` | `false` | Enables debug callbacks and logger debug output. |
+| `debug` | `boolean` | `false` | Enables debug callbacks and debug output through the logger. |
 | `container` | `string \| HTMLElement` | `document.body` or `document.documentElement` | Container where the sprite is inserted. |
 | `storage` | `'indexeddb' \| 'memory' \| 'session' \| IconStorage` | `'indexeddb'` | Storage strategy or custom storage implementation. |
 | `dbName` | `string` | `'iconlyDB'` | IndexedDB database name (for `indexeddb`). |
@@ -127,7 +127,7 @@ Both DOM insertion methods reuse the first `[data-iconly="iconset"]` wrapper in 
 | `onError` | `(error: IconlyError) => void` | `undefined` | Receives fatal and recoverable errors. |
 | `onDebug` | `(...messages: unknown[]) => void` | `undefined` | Receives debug messages when `debug` is `true`. |
 
-Both logger methods are optional and accept `...messages: unknown[]`. Errors reach `logger.error` even when `debug` is `false`.
+Both logger methods are optional and accept `...messages: unknown[]`. `logger.error` receives errors even when `debug` is `false`.
 
 #### createSprite
 
@@ -159,7 +159,7 @@ Calling `iconLoader.abort()` cancels an in-flight fetch with the error code `fet
 
 ## Build SVG without the DOM
 
-For SSR or tests, `buildSpriteString()` returns raw SVG without rendering it. Using the `search` object from Quick start:
+For SSR or tests, use `buildSpriteString()` to build raw SVG without rendering it. This example uses the `search` object from Quick start:
 
 ```ts
 import { buildSpriteString } from 'iconly/sprite';
@@ -171,10 +171,10 @@ The output is not sanitized. Sanitize it before inserting it into HTML unless yo
 
 ## Cache behavior
 
-- Each cache entry is keyed by the normalized `file` URL and `version`, so different sprites can safely share storage on the same origin.
-- Caching is best-effort. Storage read failures do not prevent a network fetch, and write failures do not undo an inserted sprite. Errors are reported through `onError` and `logger.error`.
-- If cached data is not a valid SVG document, iconly replaces it with a fresh copy from the network.
-- A fetched sprite is cached only after it has been parsed, hardened, and inserted successfully.
+- The cache key combines the normalized `file` URL and `version`, so different sprites can safely share storage on the same origin.
+- Caching is best-effort. A storage read failure does not stop iconly from fetching the sprite from the network. A write failure does not remove a sprite already inserted into the DOM. Errors are reported through `onError` and `logger.error`.
+- If cached SVG is malformed or has an invalid root element, iconly fetches a fresh copy from the network and attempts to update the cache. If processing the cached SVG returns an error with a truthy `cause` (for example, an exception from the `sanitize` hook), `init()` fails instead.
+- After a fetched sprite has been parsed, hardened, and inserted successfully, iconly attempts to cache the original response text, not a sanitized or hardened copy. Cached SVG goes through the optional `sanitize` hook, parsing, and built-in hardening again each time it is loaded from storage.
 - If you implement a custom `IconStorage`, treat both the key passed to `get()` and the value returned in `IconRecord.version` as opaque.
 
 ## SVG content
@@ -183,9 +183,9 @@ iconly inserts SVG into the live DOM. Use sprite files and icon objects you trus
 
 - Do not use `file` URLs or `icon.body` values from untrusted user input without sanitizing them first.
 - Before insertion, `createIconly` and `createSprite` strip event-handler attributes (`on*`), `<script>`, `<foreignObject>`, `javascript:` / `data:text/html` links, and SMIL animation elements targeting `href`.
-- The built-in hardening is not a full HTML sanitizer. It does not cover every vector, including CSS in `<style>` or external references in `<use>` / `<image>`. For untrusted SVG, provide a `sanitize` hook backed by a dedicated library such as [DOMPurify](https://github.com/cure53/DOMPurify).
+- The built-in hardening is not a full HTML sanitizer. It does not address every risk, including CSS in `<style>` or external references in `<use>` / `<image>`. For untrusted SVG, provide a `sanitize` hook backed by a dedicated library such as [DOMPurify](https://github.com/cure53/DOMPurify).
 
-After installing DOMPurify in your app, this replaces the loader configuration from Quick start. The file URL is still an application-controlled URL:
+Install DOMPurify in your app, then replace the loader configuration from Quick start with the following code. Keep the file URL under your application's control:
 
 ```ts
 import DOMPurify from 'dompurify';
@@ -207,8 +207,8 @@ In `iconly/sprite`, `name` and `viewBox` are escaped in attributes. The `body` v
 - Safari and iOS Safari 15+
 - Current Chrome for Android
 
-Internet Explorer and Legacy Edge are not supported. The external-sprite loader relies on native `fetch`, `AbortController`, `DOMParser`, and the selected storage API. If IndexedDB or SessionStorage is unavailable, the sprite still loads, but without caching.
+Internet Explorer and Legacy Edge are not supported. The loader for external sprites relies on native `fetch`, `AbortController`, `DOMParser`, and the selected storage API. If IndexedDB or SessionStorage is unavailable, the sprite still loads, but without caching.
 
 ## License
 
-MIT
+[MIT](./LICENSE)
