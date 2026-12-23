@@ -1,8 +1,8 @@
 {
   "name": "iconly",
-  "version": "5.0.3",
+  "version": "5.0.4",
   "description": "SVG sprite loader and builder with IndexedDB caching and tree-shaking support.",
-  "author": "Max Gordeev <m@nilmuse.com>",
+  "author": "Max Efremov <m@nilmuse.com>",
   "license": "MIT",
   "repository": {
     "type": "git",
